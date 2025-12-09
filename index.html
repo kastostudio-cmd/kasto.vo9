@@ -1,0 +1,754 @@
+import React, { useState, useEffect } from "react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  FileText,
+  CheckCircle2,
+  Plus,
+  Calculator,
+  TrendingUp,
+  BookOpen,
+  Globe,
+  ArrowUpRight,
+  LayoutDashboard,
+  NotebookPen,
+  Search,
+  Link2,
+} from "lucide-react";
+
+const EVENT_TYPES = {
+  BEYAN: {
+    label: "BEYAN",
+    border: "border-l-2 border-blue-400",
+    text: "text-blue-100",
+    dot: "bg-blue-500",
+  },
+  ODEME: {
+    label: "ÖDEME",
+    border: "border-l-2 border-emerald-500",
+    text: "text-emerald-100",
+    dot: "bg-emerald-500",
+  },
+  SGK: {
+    label: "SGK",
+    border: "border-l-2 border-orange-500",
+    text: "text-orange-100",
+    dot: "bg-orange-500",
+  },
+  KRITIK: {
+    label: "KRİTİK",
+    border: "border-l-2 border-rose-600",
+    text: "text-white font-bold",
+    dot: "bg-rose-600 animate-pulse",
+  },
+  FORM: {
+    label: "FORM",
+    border: "border-l-2 border-purple-500",
+    text: "text-purple-100",
+    dot: "bg-purple-500",
+  },
+  TATIL: {
+    label: "TATİL",
+    border: "border-l-2 border-pink-500",
+    text: "text-pink-100",
+    dot: "bg-pink-500",
+  },
+};
+
+const getEventsForDate = (day, month, year) => {
+  const events = [];
+  const m = month + 1;
+  const lastDayOfMonth = new Date(year, month + 1, 0).getDate();
+
+  if (day === 1 && m === 1)
+    events.push({ id: `t-${day}-${m}`, title: "Yılbaşı Tatili", type: "TATIL" });
+  if (day === 23 && m === 4)
+    events.push({ id: `t-${day}-${m}`, title: "23 Nisan", type: "TATIL" });
+
+  if (day === 26) {
+    events.push({ id: `b-kdv-${day}-${m}`, title: "KDV Beyannamesi", type: "BEYAN", desc: "Son Gün" });
+    events.push({ id: `b-muh-${day}-${m}`, title: "Muhtasar Beyan", type: "BEYAN", desc: "Aylık" });
+  }
+
+  if (day === 28) {
+    events.push({ id: `o-kdv-${day}-${m}`, title: "KDV Ödemesi", type: "ODEME", desc: "Tahakkuk" });
+    events.push({ id: `o-muh-${day}-${m}`, title: "Muhtasar Ödeme", type: "ODEME", desc: "SGK Dahil" });
+  }
+
+  if (day === lastDayOfMonth) {
+    events.push({ id: `o-sgk-${day}-${m}`, title: "SGK Primleri", type: "SGK", desc: "4/A" });
+    events.push({ id: `f-ba-${day}-${m}`, title: "Form Ba-Bs", type: "FORM", desc: "Bildirim" });
+  }
+
+  if (day === 17 && [2, 5, 8, 11].includes(m)) {
+    events.push({ id: `b-gec-${day}-${m}`, title: "Geçici Vergi", type: "KRITIK", desc: "3 Aylık" });
+  }
+
+  return events;
+};
+
+const INITIAL_NOTES = [
+  {
+    id: 1,
+    title: "X A.Ş. Kuruluş",
+    category: "Müşteriler",
+    content: "Sicil onayı bekleniyor.",
+    date: "2023-10-24",
+  },
+  {
+    id: 2,
+    title: "Mevzuat Notu",
+    category: "Mevzuat",
+    content: "KDV tebliğ taslağı incelenecek.",
+    date: "2023-10-20",
+  },
+];
+
+const MonthGrid = ({ year, month, isCurrent, onDateClick, activeDate, completedTasks }) => {
+  const date = new Date(year, month, 1);
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const firstDayIndex = date.getDay() === 0 ? 6 : date.getDay() - 1;
+
+  const days = [];
+
+  for (let i = 0; i < firstDayIndex; i++) {
+    days.push(<div key={`empty-${i}`} className="h-9 w-full" />);
+  }
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const events = getEventsForDate(d, month, year);
+    const eventIds = events.map((e) => e.id);
+    const allCompleted =
+      eventIds.length > 0 && eventIds.every((id) => completedTasks.includes(id));
+
+    const today = new Date();
+    const isToday =
+      today.getDate() === d &&
+      today.getMonth() === month &&
+      today.getFullYear() === year;
+
+    const isSelected =
+      activeDate &&
+      activeDate.getDate() === d &&
+      activeDate.getMonth() === month &&
+      activeDate.getFullYear() === year;
+
+    let containerClass =
+      "h-9 w-full flex items-center justify-center relative text-sm rounded-lg transition-all duration-200 border border-transparent group";
+    let textClass = "text-zinc-500 font-medium";
+
+    if (isSelected) {
+      containerClass += " bg-white shadow-lg shadow-white/10 z-10 scale-105";
+      textClass = "text-black font-bold";
+    } else if (isCurrent && isToday) {
+      containerClass += " bg-zinc-800 border-zinc-600";
+      textClass = "text-white font-bold";
+    } else {
+      containerClass += " hover:bg-zinc-900";
+      if (isCurrent) textClass = "text-zinc-300";
+    }
+
+    const dots = [];
+
+    if (events.length > 0 && !allCompleted) {
+      const uniqueTypes = [...new Set(events.map((e) => e.type))].slice(0, 3);
+
+      uniqueTypes.forEach((type, idx) => {
+        const typeConfig = EVENT_TYPES[type] || EVENT_TYPES.FORM;
+        dots.push(
+          <div
+            key={idx}
+            className={`w-1.5 h-1.5 rounded-full ${typeConfig.dot} shadow-sm ring-1 ring-black/50`}
+          />
+        );
+      });
+    }
+
+    days.push(
+      <button
+        key={d}
+        onClick={() => onDateClick(new Date(year, month, d))}
+        className={containerClass}
+      >
+        <span className={textClass}>{d}</span>
+        {allCompleted && !isSelected && !isToday && (
+          <div className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full border border-zinc-600 bg-zinc-900" />
+        )}
+        <div className="absolute bottom-1 flex gap-0.5 justify-center w-full px-1">
+          {dots}
+        </div>
+      </button>
+    );
+  }
+
+  const monthNames = [
+    "OCAK",
+    "ŞUBAT",
+    "MART",
+    "NİSAN",
+    "MAYIS",
+    "HAZİRAN",
+    "TEMMUZ",
+    "AĞUSTOS",
+    "EYLÜL",
+    "EKİM",
+    "KASIM",
+    "ARALIK",
+  ];
+
+  return (
+    <div
+      className={`p-3 transition-all duration-500 ${
+        isCurrent ? "opacity-100" : "opacity-50 hover:opacity-80"
+      }`}
+    >
+      <div className="flex justify-between items-center mb-3 px-1">
+        <h3
+          className={`font-bold tracking-wider ${
+            isCurrent ? "text-white text-lg" : "text-zinc-400 text-sm"
+          }`}
+        >
+          {monthNames[month]}{" "}
+          <span className="font-light text-zinc-500 ml-1">{year}</span>
+        </h3>
+      </div>
+      <div className="grid grid-cols-7 gap-1 mb-2">
+        {["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pa"].map((day) => (
+          <div
+            key={day}
+            className="text-center text-[10px] font-bold text-zinc-500 uppercase tracking-widest"
+          >
+            {day}
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-7 gap-1">{days}</div>
+    </div>
+  );
+};
+
+const LinkTile = ({ title, url, icon: Icon }) => (
+  <a
+    href={url}
+    target="_blank"
+    rel="noreferrer"
+    className="flex flex-col items-center justify-center bg-zinc-900/40 border border-zinc-800 hover:bg-zinc-800 hover:border-zinc-600 transition-all p-3 rounded-xl group h-20"
+  >
+    <Icon
+      size={18}
+      className="text-zinc-500 group-hover:text-white mb-1.5 transition-colors"
+    />
+    <span className="text-[9px] text-zinc-400 font-bold group-hover:text-white uppercase tracking-wider text-center">
+      {title}
+    </span>
+  </a>
+);
+
+export default function VO9Kasto() {
+  const [activeModule, setActiveModule] = useState("dashboard");
+  const [viewDate, setViewDate] = useState(new Date());
+  const [selectedDate, setSelectedDate] = useState(new Date());
+  const [completedTasks, setCompletedTasks] = useState([]);
+  const [manualTasks, setManualTasks] = useState([]);
+  const [taskInput, setTaskInput] = useState("");
+  const [calcAmount, setCalcAmount] = useState("");
+  const [calcMode, setCalcMode] = useState("INC");
+  const [calcResult, setCalcResult] = useState(null);
+  const [notes, setNotes] = useState(INITIAL_NOTES);
+  const [selectedNote, setSelectedNote] = useState(INITIAL_NOTES[0]);
+  const [searchTerm, setSearchTerm] = useState("");
+
+  const currentYear = viewDate.getFullYear();
+  const currentMonth = viewDate.getMonth();
+  const prevMonthDate = new Date(currentYear, currentMonth - 1, 1);
+  const nextMonthDate = new Date(currentYear, currentMonth + 1, 1);
+  const monthNamesFull = [
+    "Ocak",
+    "Şubat",
+    "Mart",
+    "Nisan",
+    "Mayıs",
+    "Haziran",
+    "Temmuz",
+    "Ağustos",
+    "Eylül",
+    "Ekim",
+    "Kasım",
+    "Aralık",
+  ];
+
+  const toggleEventCompletion = (eventId) => {
+    if (completedTasks.includes(eventId)) {
+      setCompletedTasks(completedTasks.filter((id) => id !== eventId));
+    } else {
+      setCompletedTasks([...completedTasks, eventId]);
+    }
+  };
+
+  const addManualTask = () => {
+    if (!taskInput.trim()) return;
+    const newTask = {
+      id: Date.now(),
+      text: taskInput,
+      done: false,
+      date: selectedDate,
+    };
+    setManualTasks([...manualTasks, newTask]);
+    setTaskInput("");
+  };
+
+  const toggleManualTask = (id) => {
+    setManualTasks(
+      manualTasks.map((t) =>
+        t.id === id
+          ? {
+              ...t,
+              done: !t.done,
+            }
+          : t
+      )
+    );
+  };
+
+  const filteredNotes = notes.filter((n) =>
+    n.title.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  const createNewNote = () => {
+    const newNote = {
+      id: Date.now(),
+      title: "Yeni Not",
+      category: "Genel",
+      content: "",
+      date: new Date().toISOString().split("T")[0],
+    };
+    setNotes([newNote, ...notes]);
+    setSelectedNote(newNote);
+  };
+
+  useEffect(() => {
+    const val = parseFloat(calcAmount);
+    if (isNaN(val) || val === 0) {
+      setCalcResult(null);
+      return;
+    }
+
+    let base;
+    let kdv;
+    let total;
+
+    if (calcMode === "INC") {
+      base = val / 1.2;
+      total = val;
+      kdv = total - base;
+    } else {
+      base = val;
+      kdv = val * 0.2;
+      total = val + kdv;
+    }
+
+    setCalcResult({ base, kdv, total });
+  }, [calcAmount, calcMode]);
+
+  const selectedEvents = getEventsForDate(
+    selectedDate.getDate(),
+    selectedDate.getMonth(),
+    selectedDate.getFullYear()
+  );
+
+  const daysManualTasks = manualTasks.filter(
+    (t) =>
+      t.date.getDate() === selectedDate.getDate() &&
+      t.date.getMonth() === selectedDate.getMonth() &&
+      t.date.getFullYear() === selectedDate.getFullYear()
+  );
+
+  return (
+    <div className="min-h-screen bg-black text-zinc-300 font-sans flex flex-col selection:bg-white selection:text-black overflow-hidden relative">
+      <header className="border-b border-zinc-900 bg-black/95 backdrop-blur-xl sticky top-0 z-50">
+        <div className="max-w-[1800px] mx-auto px-6 h-14 flex items-center justify-between">
+          <div className="flex items-center gap-8">
+            <div className="text-xl font-bold tracking-tighter text-white">VO9</div>
+            <div className="hidden md:flex bg-zinc-900/50 p-0.5 rounded-lg border border-zinc-800">
+              <button
+                onClick={() => setActiveModule("dashboard")}
+                className={`flex items-center gap-2 px-4 py-1.5 rounded-md text-[10px] font-bold tracking-wider uppercase transition-all ${
+                  activeModule === "dashboard"
+                    ? "bg-zinc-800 text-white shadow-sm"
+                    : "text-zinc-500 hover:text-zinc-300"
+                }`}
+              >
+                <LayoutDashboard size={12} />
+                Workstation
+              </button>
+              <button
+                onClick={() => setActiveModule("notes")}
+                className={`flex items-center gap-2 px-4 py-1.5 rounded-md text-[10px] font-bold tracking-wider uppercase transition-all ${
+                  activeModule === "notes"
+                    ? "bg-zinc-800 text-white shadow-sm"
+                    : "text-zinc-500 hover:text-zinc-300"
+                }`}
+              >
+                <NotebookPen size={12} />
+                Studio
+              </button>
+            </div>
+          </div>
+          {activeModule === "dashboard" && (
+            <div className="flex items-center gap-2 bg-zinc-900 rounded-md border border-zinc-800 p-0.5">
+              <button
+                onClick={() =>
+                  setViewDate(new Date(currentYear, currentMonth - 1, 1))
+                }
+                className="w-6 h-6 flex items-center justify-center rounded hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors"
+              >
+                <ChevronLeft size={14} />
+              </button>
+              <span className="px-2 font-mono text-xs font-bold text-white w-20 text-center">
+                {monthNamesFull[currentMonth].toUpperCase()}
+              </span>
+              <button
+                onClick={() =>
+                  setViewDate(new Date(currentYear, currentMonth + 1, 1))
+                }
+                className="w-6 h-6 flex items-center justify-center rounded hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors"
+              >
+                <ChevronRight size={14} />
+              </button>
+            </div>
+          )}
+        </div>
+      </header>
+
+      {activeModule === "dashboard" && (
+        <main className="flex-1 max-w-[1800px] mx-auto w-full p-4 grid grid-cols-1 lg:grid-cols-12 gap-6 pb-20">
+          <div className="lg:col-span-3 flex flex-col gap-2 border-r border-zinc-900/50 pr-4">
+            <MonthGrid
+              year={prevMonthDate.getFullYear()}
+              month={prevMonthDate.getMonth()}
+              isCurrent={false}
+              onDateClick={setSelectedDate}
+              activeDate={selectedDate}
+              completedTasks={completedTasks}
+            />
+            <MonthGrid
+              year={currentYear}
+              month={currentMonth}
+              isCurrent
+              onDateClick={setSelectedDate}
+              activeDate={selectedDate}
+              completedTasks={completedTasks}
+            />
+            <MonthGrid
+              year={nextMonthDate.getFullYear()}
+              month={nextMonthDate.getMonth()}
+              isCurrent={false}
+              onDateClick={setSelectedDate}
+              activeDate={selectedDate}
+              completedTasks={completedTasks}
+            />
+          </div>
+
+          <div className="lg:col-span-9 flex flex-col gap-4">
+            <div className="flex-1 bg-zinc-900/20 border border-zinc-800 rounded-xl p-0 min-h-[450px] flex flex-col relative overflow-hidden">
+              <div className="p-6 border-b border-zinc-800/50 bg-zinc-950/30 flex justify-between items-end">
+                <div>
+                  <span className="text-zinc-500 text-[10px] font-bold uppercase tracking-widest block mb-1">
+                    İŞ AKIŞI
+                  </span>
+                  <h2 className="text-5xl font-light text-white tracking-tighter">
+                    {selectedDate.getDate()} {" "}
+                    <span className="text-zinc-500 text-2xl font-normal">
+                      {monthNamesFull[selectedDate.getMonth()]}
+                    </span>
+                  </h2>
+                </div>
+                <div className="text-right">
+                  <span className="text-zinc-600 text-xs font-mono uppercase">
+                    {selectedDate.toLocaleDateString("tr-TR", { weekday: "long" })}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex-1 flex flex-col md:flex-row">
+                <div className="flex-1 p-6 border-b md:border-b-0 md:border-r border-zinc-800/50">
+                  <h5 className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-4 flex items-center gap-2">
+                    <Globe size={12} />
+                    Resmi Takvim
+                  </h5>
+                  <div className="space-y-2">
+                    {selectedEvents.length === 0 ? (
+                      <div className="p-4 rounded border border-dashed border-zinc-800 text-center text-zinc-700 text-xs">
+                        Resmi kayıt yok.
+                      </div>
+                    ) : (
+                      selectedEvents.map((ev) => {
+                        const style = EVENT_TYPES[ev.type] || EVENT_TYPES.FORM;
+                        const isDone = completedTasks.includes(ev.id);
+                        return (
+                          <div
+                            key={ev.id}
+                            className={`flex items-center justify-between p-3 rounded-lg border transition-all ${
+                              isDone
+                                ? "bg-zinc-950 border-zinc-900 opacity-40"
+                                : "bg-zinc-950/50 border-zinc-800 hover:border-zinc-707"
+                            }`}
+                          >
+                            <div className="flex items-center gap-3">
+                              <button
+                                onClick={() => toggleEventCompletion(ev.id)}
+                                className={`w-4 h-4 rounded border flex items-center justify-center ${
+                                  isDone
+                                    ? "bg-white border-white text-black"
+                                    : "border-zinc-600"
+                                }`}
+                              >
+                                <CheckCircle2 size={10} />
+                              </button>
+                              <div>
+                                <h4
+                                  className={`text-sm font-medium ${
+                                    isDone
+                                      ? "line-through text-zinc-600"
+                                      : "text-zinc-200"
+                                  }`}
+                                >
+                                  {ev.title}
+                                </h4>
+                                <div className="flex items-center gap-2 mt-0.5">
+                                  <span
+                                    className={`w-1.5 h-1.5 rounded-full ${style.dot}`}
+                                  />
+                                  <p className="text-[9px] text-zinc-500">
+                                    {style.label}
+                                  </p>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex-1 p-6 bg-zinc-900/10">
+                  <h5 className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-4 flex items-center gap-2">
+                    <CheckCircle2 size={12} />
+                    Operasyonel
+                  </h5>
+                  <div className="flex gap-2 mb-4">
+                    <input
+                      type="text"
+                      value={taskInput}
+                      onChange={(e) => setTaskInput(e.target.value)}
+                      onKeyDown={(e) => e.key === "Enter" && addManualTask()}
+                      placeholder="Görev ekle..."
+                      className="w-full bg-zinc-900 border border-zinc-800 p-2 text-xs text-white rounded focus:border-zinc-600 outline-none pl-3"
+                    />
+                    <button
+                      onClick={addManualTask}
+                      className="bg-white text-black hover:bg-zinc-200 px-2 rounded"
+                    >
+                      <Plus size={14} />
+                    </button>
+                  </div>
+                  <div className="space-y-2 overflow-y-auto max-h-[300px] custom-scrollbar">
+                    {daysManualTasks.map((task) => (
+                      <div
+                        key={task.id}
+                        onClick={() => toggleManualTask(task.id)}
+                        className="group flex items-center gap-3 py-2 border-b border-zinc-800/50 hover:bg-zinc-900/30 px-2 rounded -mx-2 cursor-pointer transition-colors"
+                      >
+                        <div
+                          className={`w-3 h-3 rounded border flex items-center justify-center ${
+                            task.done
+                              ? "bg-zinc-707 border-zinc-707"
+                              : "border-zinc-600"
+                          }`}
+                        >
+                          {task.done && (
+                            <div className="w-1.5 h-1.5 bg-white rounded-[1px]" />
+                          )}
+                        </div>
+                        <span
+                          className={`text-sm ${
+                            task.done
+                              ? "line-through text-zinc-600"
+                              : "text-zinc-300"
+                          }`}
+                        >
+                          {task.text}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="bg-zinc-900/20 border border-zinc-800 rounded-xl p-5 flex flex-col">
+                <div className="flex justify-between items-center mb-4">
+                  <div className="flex items-center gap-2 text-zinc-500">
+                    <Calculator size={14} />
+                    <span className="text-[10px] font-bold uppercase tracking-widest">
+                      KDV HESAPLAMA
+                    </span>
+                  </div>
+                  <div className="flex bg-zinc-950 p-0.5 rounded border border-zinc-800">
+                    <button
+                      onClick={() => setCalcMode("INC")}
+                      className={`text-[9px] px-2 py-1 rounded font-bold uppercase ${
+                        calcMode === "INC"
+                          ? "bg-zinc-800 text-white"
+                          : "text-zinc-500"
+                      }`}
+                    >
+                      Dahil
+                    </button>
+                    <button
+                      onClick={() => setCalcMode("EXC")}
+                      className={`text-[9px] px-2 py-1 rounded font-bold uppercase ${
+                        calcMode === "EXC"
+                          ? "bg-zinc-800 text-white"
+                          : "text-zinc-500"
+                      }`}
+                    >
+                      Hariç
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex gap-2 mb-4">
+                  <input
+                    type="number"
+                    placeholder="Tutar..."
+                    value={calcAmount}
+                    onChange={(e) => setCalcAmount(e.target.value)}
+                    className="w-full bg-zinc-950 border border-zinc-800 p-2 text-sm text-right font-mono text-white rounded focus:border-zinc-600 outline-none"
+                  />
+                </div>
+
+                <div className="mt-auto space-y-1 text-xs border-t border-zinc-800/50 pt-2">
+                  <div className="flex justify-between text-zinc-500">
+                    <span>Matrah</span>
+                    <span className="font-mono text-zinc-300">
+                      {calcResult
+                        ? calcResult.base.toLocaleString("tr-TR", {
+                            maximumFractionDigits: 2,
+                          })
+                        : "-"}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-zinc-500">
+                    <span>KDV (%20)</span>
+                    <span className="font-mono text-zinc-300">
+                      {calcResult
+                        ? calcResult.kdv.toLocaleString("tr-TR", {
+                            maximumFractionDigits: 2,
+                          })
+                        : "-"}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-white font-bold text-sm mt-1">
+                    <span>TOPLAM</span>
+                    <span className="font-mono">
+                      {calcResult
+                        ? calcResult.total.toLocaleString("tr-TR", {
+                            maximumFractionDigits: 2,
+                          })
+                        : "-"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <LinkTile title="GİB PORTAL" url="https://ivd.gib.gov.tr" icon={Globe} />
+                <LinkTile title="RESMİ GAZETE" url="https://www.resmigazete.gov.tr" icon={FileText} />
+                <LinkTile title="TCMB KURLAR" url="https://www.tcmb.gov.tr" icon={TrendingUp} />
+                <LinkTile title="E-DEFTER" url="https://www.edefter.gov.tr" icon={BookOpen} />
+                <LinkTile title="SGK" url="https://uyg.sgk.gov.tr" icon={ArrowUpRight} />
+                <LinkTile title="E-FATURA" url="https://earsivportal.efatura.gov.tr" icon={Link2} />
+              </div>
+            </div>
+          </div>
+        </main>
+      )}
+
+      {activeModule === "notes" && (
+        <main className="flex-1 max-w-[1800px] mx-auto w-full p-6 flex gap-6 h-[calc(100vh-4rem)]">
+          <div className="w-1/3 border-r border-zinc-800 pr-6 flex flex-col">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-white font-bold">Studio Notes</h2>
+              <button
+                onClick={createNewNote}
+                className="bg-white text-black p-1.5 rounded"
+              >
+                <Plus size={16} />
+              </button>
+            </div>
+            <div className="mb-4 flex items-center gap-2 bg-zinc-900/40 border border-zinc-800 rounded-lg px-2 py-1.5">
+              <Search size={14} className="text-zinc-500" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Notlarda ara..."
+                className="bg-transparent text-xs text-zinc-300 w-full outline-none"
+              />
+            </div>
+            <div className="space-y-2 overflow-y-auto">
+              {filteredNotes.map((n) => (
+                <div
+                  key={n.id}
+                  onClick={() => setSelectedNote(n)}
+                  className={`p-3 rounded border cursor-pointer ${
+                    selectedNote.id === n.id
+                      ? "bg-zinc-900 border-zinc-707"
+                      : "border-transparent hover:bg-zinc-900/50"
+                  }`}
+                >
+                  <h4 className="text-sm text-zinc-200">{n.title}</h4>
+                  <p className="text-[10px] text-zinc-500 mt-1">{n.category}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="flex-1 bg-zinc-900/20 border border-zinc-800 rounded-xl p-6 flex flex-col">
+            <input
+              type="text"
+              value={selectedNote.title}
+              onChange={(e) => {
+                const updated = { ...selectedNote, title: e.target.value };
+                setSelectedNote(updated);
+                setNotes(
+                  notes.map((n) => (n.id === updated.id ? updated : n))
+                );
+              }}
+              className="bg-transparent text-xl font-bold text-white w-full mb-4 outline-none"
+            />
+            <textarea
+              value={selectedNote.content}
+              onChange={(e) => {
+                const updated = { ...selectedNote, content: e.target.value };
+                setSelectedNote(updated);
+                setNotes(
+                  notes.map((n) => (n.id === updated.id ? updated : n))
+                );
+              }}
+              className="w-full h-full bg-transparent text-zinc-400 outline-none resize-none"
+            />
+          </div>
+        </main>
+      )}
+
+      <footer className="absolute bottom-0 w-full text-center py-4 border-t border-zinc-900 bg-black z-40">
+        <h3 className="text-zinc-600 font-serif tracking-widest text-[10px] uppercase hover:text-white transition-colors cursor-default">
+          KASTO STUDIO
+        </h3>
+      </footer>
+    </div>
+  );
+}
